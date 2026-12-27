@@ -65,7 +65,3 @@ Keep the models distinct when presenting: P-256 has about 128-bit classical secu
 ## Show a P-256 public key with OpenSSL
 
 See `part_b_openssl_commands.txt`. The private PEM is a demonstration secret generated on the machine and should stay private. The public key is safe to show. This standalone OpenSSL key pair illustrates P-256; it is not the same credential as the WebAuthn passkey created by Windows Hello in the website.
-
-## Classroom safety and scope
-
-The password `demo-pass-123` is intentionally public and only for this local demo. Never reuse or enter a real account password. Do not deploy the server publicly: it is bound to loopback for a controlled classroom demonstration and is not hardened for production use.
