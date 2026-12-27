@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Passkey Class Demo</title>
+  <style>
+    :root { color-scheme: dark; --navy:#071a2b; --panel:#102b40; --teal:#26d0ce; --ink:#f4f8fb; --muted:#a9bfce; --line:#24465c; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 82% 0%,#12364c 0,transparent 42%),var(--navy); color:var(--ink); font:16px/1.5 "Segoe UI",Arial,sans-serif; }
+    main { max-width:1120px; margin:0 auto; padding:42px 26px 56px; }
+    .eyebrow { color:var(--teal); font-size:13px; letter-spacing:.16em; text-transform:uppercase; font-weight:700; }
+    h1 { margin:8px 0 8px; font-size:clamp(30px,5vw,48px); line-height:1.1; }
+    .intro { color:var(--muted); max-width:760px; margin:0 0 28px; }
+    .tag { display:inline-block; border:1px solid #36818a; color:#b9fffa; border-radius:999px; padding:4px 10px; font-size:12px; margin-left:8px; vertical-align:middle; }
+    .grid { display:grid; grid-template-columns:1.05fr .95fr; gap:20px; align-items:start; }
+    .card { background:linear-gradient(155deg,#123149,var(--panel)); border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:0 16px 46px #020b1280; }
+    h2 { margin:0 0 14px; font-size:20px; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    button { border:0; border-radius:9px; padding:12px 15px; min-height:48px; font:700 15px "Segoe UI",Arial,sans-serif; cursor:pointer; color:#06202b; background:var(--teal); }
+    button.secondary { background:#d7e5eb; color:#102b40; }
+    button:disabled { opacity:.55; cursor:wait; }
+    label { display:block; font-size:13px; color:var(--muted); margin:17px 0 6px; }
+    input { width:100%; border:1px solid #547082; border-radius:8px; padding:12px; background:#081d2d; color:var(--ink); font:16px "Segoe UI",Arial,sans-serif; }
+    .hint { font-size:13px; color:var(--muted); margin:9px 0 0; }
+    .status { border-left:3px solid var(--teal); padding:9px 12px; background:#091f30; border-radius:0 7px 7px 0; margin:17px 0 0; min-height:43px; }
+    ol { padding-left:25px; margin:11px 0 0; }
+    li { margin:0 0 10px; color:#d7e5eb; }
+    li::marker { color:var(--teal); font-weight:700; }
+    .note { margin-top:18px; padding:13px 15px; border:1px solid #4c646e; border-radius:10px; color:var(--muted); font-size:13px; }
+    code { color:#a9fffa; }
+    @media (max-width:760px) { main{padding:25px 16px} .grid{grid-template-columns:1fr} .actions{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Cybersecurity class · local demo</div>
+  <h1>Passkey or password?<span class="tag">localhost only</span></h1>
+  <p class="intro">Run both login paths, then compare the browser and server steps. The passkey uses this laptop’s Windows Hello PIN. The password is a disposable classroom example.</p>
+  <div class="grid">
+    <section class="card">
+      <h2>1 · Set up the demo credential</h2>
+      <button id="register">Create a passkey with Windows Hello</button>
+      <p class="hint">Approve the Windows Hello prompt with your PIN. This registers a credential for <code>localhost</code>.</p>
+      <div class="status" id="credential-status">Checking demo state…</div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+      <h2>2 · Try both login methods</h2>
+      <div class="actions">
+        <button id="passkey-login">Sign in with passkey</button>
+        <button class="secondary" id="password-login">Sign in with password</button>
+      </div>
+      <label for="password">Demo password</label>
+      <input id="password" type="password" autocomplete="off" placeholder="demo-pass-123">
+      <p class="hint">Use <code>demo-pass-123</code>. Do not enter a real password.</p>
+      <div class="status" id="login-status">No login attempt yet.</div>
+    </section>
+    <section class="card">
+      <h2>What’s happening behind the scenes</h2>
+      <ol id="trace"><li>Choose an action to see its steps.</li></ol>
+      <div class="note">This is a teaching demo bound to <code>127.0.0.1</code>. The password is sent only to the local demo server, where it is checked against a salted PBKDF2 hash. Never use this code or password for a real account.</div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const b64ToBytes = (s) => { const b=s.replace(/-/g,'+').replace(/_/g,'/'); return Uint8Array.from(atob(b+'='.repeat((4-b.length%4)%4)),c=>c.charCodeAt(0)); };
+const bytesToB64 = (b) => { let s=''; new Uint8Array(b).forEach(v => s += String.fromCharCode(v)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+function showTrace(lines) { $('trace').replaceChildren(...(lines || []).map(t => { const li=document.createElement('li'); li.textContent=t; return li; })); }
+async function post(path, data={}) {
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const x=await r.json(); if (!r.ok) throw new Error(x.error || `Request failed (${r.status})`); return x;
+}
+function prepareOptions(o) {
+  o.challenge=b64ToBytes(o.challenge);
+  if(o.user?.id) o.user.id=b64ToBytes(o.user.id);
+  for(const list of [o.excludeCredentials,o.allowCredentials]) if(list) for(const c of list) c.id=b64ToBytes(c.id);
+  return o;
+}
+function packCredential(c) {
+  const r=c.response;
+  const out={id:c.id,rawId:bytesToB64(c.rawId),type:c.type,authenticatorAttachment:c.authenticatorAttachment,clientExtensionResults:c.getClientExtensionResults(),response:{clientDataJSON:bytesToB64(r.clientDataJSON)}};
+  if(r.attestationObject) { out.response.attestationObject=bytesToB64(r.attestationObject); if(r.getTransports) out.response.transports=r.getTransports(); }
+  if(r.authenticatorData) out.response.authenticatorData=bytesToB64(r.authenticatorData);
+  if(r.signature) out.response.signature=bytesToB64(r.signature);
+  if(r.userHandle) out.response.userHandle=bytesToB64(r.userHandle);
+  return out;
+}
+async function refreshStatus() {
+  try { const r=await fetch('/api/status',{cache:'no-store'}); const x=await r.json(); $('credential-status').textContent=x.registered?'Passkey registered on this server. Ready to sign in.':'No demo passkey registered yet.'; }
+  catch { $('credential-status').textContent='Server not reachable. Start server.py first.'; }
+}
+async function busy(button, work) { button.disabled=true; try { await work(); } catch(e) { $('login-status').textContent=e.message; showTrace([`Stopped: ${e.message}`,'If the Windows Hello prompt was cancelled, try again.']); } finally { button.disabled=false; await refreshStatus(); } }
+$('register').onclick=()=>busy($('register'),async()=>{
+  $('login-status').textContent='Waiting for Windows Hello…';
+  const a=await post('/api/register/options'); showTrace(a.trace);
+  const cred=await navigator.credentials.create({publicKey:prepareOptions(a.options)});
+  const v=await post('/api/register/verify',{credential:packCredential(cred)}); showTrace(v.trace); $('login-status').textContent='Passkey registered. Try signing in with it.';
+});
+$('passkey-login').onclick=()=>busy($('passkey-login'),async()=>{
+  $('login-status').textContent='Waiting for Windows Hello…';
+  const a=await post('/api/login/options'); showTrace(a.trace);
+  const cred=await navigator.credentials.get({publicKey:prepareOptions(a.options)});
+  const v=await post('/api/login/verify',{credential:packCredential(cred)}); showTrace(v.trace); $('login-status').textContent='Passkey login succeeded.';
+});
+$('password-login').onclick=()=>busy($('password-login'),async()=>{
+  const v=await post('/api/password/login',{password:$('password').value}); showTrace(v.trace); $('login-status').textContent='Password login succeeded.';
+});
+refreshStatus();
+</script>
+</body>
+</html>

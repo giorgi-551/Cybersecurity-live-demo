@@ -1,0 +1,8 @@
+Run in a terminal with OpenSSL:
+
+openssl version (Checking openssl version)
+openssl ecparam -name prime256v1 -genkey -noout -out passkey_demo_private.pem
+openssl ec -in passkey_demo_private.pem -pubout -out passkey_demo_public.pem
+openssl pkey -pubin -in passkey_demo_public.pem -text -noout
+
+The last command displays the P-256 public point.
