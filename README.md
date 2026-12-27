@@ -32,7 +32,7 @@ This package contains the local passkey-versus-password website shown in class, 
    .\.venv\Scripts\python.exe .\server.py
    ```
 
-4. In the same laptop's browser, open `http://localhost:8765`.
+4. In the browser, open `http://localhost:8765`.
 5. Click **Create a passkey with Windows Hello** and approve with the device PIN. Then click **Sign in with passkey** and approve again. Read the on-page trace: the browser obtains a signed assertion, and the server verifies it using the saved public key.
 6. For the comparison, enter the demo password `demo-pass-123` and click **Sign in with password**. The trace describes the local salted PBKDF2 check.
 7. Stop the server with Ctrl+C in PowerShell.
